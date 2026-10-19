@@ -614,7 +614,215 @@ app.all(["/api/webhook/wave", "/api/wave/callback", "/api/webhook/saspay", "/api
     }
 });
 
-// Marquer une réservation comme PAYÉ (par l'administrateur / délégué - Idempotent)
+// --- SERVICE D'ENVOI D'EMAILS DE CONFIRMATION DE TICKET ---
+async function envoyerTicketEmail(reservation) {
+    if (!reservation || !reservation.email) {
+        return { success: false, message: "Aucune adresse e-mail fournie pour cette réservation." };
+    }
+
+    const emailDest = String(reservation.email).trim();
+    if (!emailDest || !emailDest.includes("@")) {
+        return { success: false, message: "Adresse e-mail invalide." };
+    }
+
+    const siteUrl = (process.env.SITE_URL || "https://convoi-petit-paris.store").replace(/\/$/, "");
+    const ticketUrl = `${siteUrl}/recu.html?id=${reservation.id}`;
+    const codeDossier = `#PP-${String(reservation.id).padStart(4, "0")}`;
+    const qrCodeImg = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(ticketUrl)}`;
+    const nomClient = reservation.nom || "Passager";
+    const quantite = reservation.quantite || 1;
+    const placesLabel = quantite > 1 ? `${quantite} places réservées` : "1 place réservée";
+    const totalMontant = `${(Number(reservation.total) || (quantite * 3030)).toLocaleString("fr-FR")} FCFA`;
+    const lieuRassemblement = reservation.point_rassemblement || "Point de rassemblement de votre commune";
+
+    const sujet = `🎫 Votre Pass Officiel Validé — Convoi Petit Paradis (${codeDossier})`;
+
+    const htmlContenu = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Votre Pass Officiel — Convoi Petit Paradis</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #F8F5EE; margin: 0; padding: 20px 10px; color: #100E10; }
+    .email-container { max-width: 580px; margin: 0 auto; background: #FFFFFF; border-radius: 16px; overflow: hidden; border: 1px solid #E8DFD1; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+    .header { background: #100E10; padding: 26px 20px; text-align: center; border-bottom: 3px solid #C59A44; }
+    .header h1 { color: #FBF8F3; font-size: 20px; margin: 0 0 6px 0; letter-spacing: 1px; font-weight: 800; }
+    .header p { color: #C59A44; font-size: 12px; margin: 0; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px; }
+    .content { padding: 28px 22px; }
+    .badge-success { display: inline-block; background: #DCFCE7; color: #15803D; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 13px; margin-bottom: 16px; border: 1px solid #86EFAC; }
+    .ticket-box { background: #FAF7F2; border: 2px dashed #C59A44; border-radius: 12px; padding: 20px; text-align: center; margin: 20px 0; }
+    .ticket-ref { font-size: 22px; font-weight: 900; color: #100E10; letter-spacing: 1.5px; margin-bottom: 6px; }
+    .qr-image { width: 170px; height: 170px; margin: 12px auto; display: block; border-radius: 8px; border: 2px solid #100E10; background: #FFFFFF; padding: 6px; }
+    .details-table { width: 100%; border-collapse: collapse; margin: 18px 0; text-align: left; font-size: 14px; }
+    .details-table td { padding: 9px 4px; border-bottom: 1px solid #EFE8DC; }
+    .details-table td.label { color: #6E685F; width: 42%; }
+    .details-table td.value { font-weight: bold; color: #100E10; }
+    .btn-action { display: block; max-width: 320px; margin: 24px auto 10px auto; background: #C59A44; color: #100E10 !important; text-align: center; padding: 15px 20px; border-radius: 30px; font-weight: 800; font-size: 15px; text-decoration: none; box-shadow: 0 4px 14px rgba(197, 154, 68, 0.35); }
+    .footer { background: #F8F5EE; padding: 18px 20px; text-align: center; font-size: 12px; color: #8C8479; line-height: 1.5; border-top: 1px solid #E8DFD1; }
+  </style>
+</head>
+<body>
+  <div class="email-container">
+    <div class="header">
+      <p>Cora Events présente</p>
+      <h1>CONVOI PETIT PARADIS</h1>
+    </div>
+    <div class="content">
+      <div style="text-align: center;">
+        <div class="badge-success">🔒 BILLET SÉCURISÉ & CERTIFIÉ</div>
+      </div>
+      <h2 style="font-size: 18px; margin: 8px 0 12px 0;">Bonjour ${nomClient},</h2>
+      <p style="font-size: 14px; line-height: 1.5; color: #3A3530; margin: 0 0 16px 0;">
+        Votre réservation a été <strong>validée avec succès</strong> par l'administrateur ! Voici votre pass d'embarquement officiel ainsi que votre QR Code de contrôle d'accès.
+      </p>
+
+      <div class="ticket-box">
+        <div class="ticket-ref">${codeDossier}</div>
+        <p style="font-size: 12px; color: #6E685F; margin: 0 0 8px 0;">Présentez ce QR Code aux délégués le jour de l'embarquement :</p>
+        <img src="${qrCodeImg}" alt="QR Code ${codeDossier}" class="qr-image" />
+        <p style="font-size: 11.5px; color: #8C8479; margin: 6px 0 0 0;">Ce QR Code est unique et certifié conforme.</p>
+      </div>
+
+      <table class="details-table">
+        <tr>
+          <td class="label">Titulaire :</td>
+          <td class="value">${nomClient}</td>
+        </tr>
+        <tr>
+          <td class="label">Passagers :</td>
+          <td class="value">${placesLabel}</td>
+        </tr>
+        <tr>
+          <td class="label">Montant Payé :</td>
+          <td class="value" style="color: #15803D;">${totalMontant} (Validé)</td>
+        </tr>
+        <tr>
+          <td class="label">Rassemblement :</td>
+          <td class="value" style="color: #9A7426;">${lieuRassemblement}</td>
+        </tr>
+        <tr>
+          <td class="label">Date du convoi :</td>
+          <td class="value">Dimanche 13 Décembre 2026 à 08h30</td>
+        </tr>
+      </table>
+
+      <a href="${ticketUrl}" target="_blank" class="btn-action">
+        AFFICHER MON TICKET OFFICIEL (PDF) →
+      </a>
+      <p style="text-align: center; font-size: 12px; color: #8C8479; margin-top: 6px;">Lien direct : <a href="${ticketUrl}" style="color: #9A7426;">${ticketUrl}</a></p>
+    </div>
+    <div class="footer">
+      <p style="margin: 0 0 6px 0;"><strong>CORA EVENTS — Convoi Petit Paradis</strong></p>
+      <p style="margin: 0;">📍 <em>Rappel :</em> Rendez-vous directement à votre point de rassemblement (${lieuRassemblement}) à 08h30 précises. Hommes à l'avant, femmes à l'arrière — bon voyage à tous !</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    // 1. Envoi via RESEND API (HTTP direct, recommandé)
+    if (process.env.RESEND_API_KEY) {
+        try {
+            const fromEmail = process.env.EMAIL_FROM || "Convoi Petit Paradis <onboarding@resend.dev>";
+            const resendRes = await fetch("https://api.resend.com/emails", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    from: fromEmail,
+                    to: [emailDest],
+                    subject: sujet,
+                    html: htmlContenu
+                })
+            });
+            const resendData = await resendRes.json();
+            if (resendRes.ok) {
+                console.log(`[EMAIL] Billet ${codeDossier} envoyé avec succès à ${emailDest} via Resend (${resendData.id})`);
+                return { success: true, provider: "resend", id: resendData.id };
+            } else {
+                console.error("[EMAIL] Erreur Resend API:", resendData);
+                return { success: false, message: resendData.message || "Erreur Resend" };
+            }
+        } catch (errResend) {
+            console.error("[EMAIL] Erreur connexion Resend:", errResend);
+            return { success: false, message: errResend.message };
+        }
+    }
+
+    // 2. Envoi via BREVO API (HTTP direct)
+    if (process.env.BREVO_API_KEY) {
+        try {
+            const brevoRes = await fetch("https://api.brevo.com/v3/smtp/email", {
+                method: "POST",
+                headers: {
+                    "api-key": process.env.BREVO_API_KEY,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    sender: {
+                        name: process.env.EMAIL_FROM_NAME || "Convoi Petit Paradis",
+                        email: process.env.EMAIL_FROM || "contact@convoi-petit-paris.store"
+                    },
+                    to: [{ email: emailDest, name: nomClient }],
+                    subject: sujet,
+                    htmlContent: htmlContenu
+                })
+            });
+            const brevoData = await brevoRes.json();
+            if (brevoRes.ok) {
+                console.log(`[EMAIL] Billet ${codeDossier} envoyé avec succès à ${emailDest} via Brevo`);
+                return { success: true, provider: "brevo", id: brevoData.messageId };
+            } else {
+                console.error("[EMAIL] Erreur Brevo API:", brevoData);
+                return { success: false, message: brevoData.message || "Erreur Brevo" };
+            }
+        } catch (errBrevo) {
+            console.error("[EMAIL] Erreur connexion Brevo:", errBrevo);
+            return { success: false, message: errBrevo.message };
+        }
+    }
+
+    // 3. Envoi via SMTP classique (Nodemailer : Gmail, Hostinger, etc.)
+    if (process.env.SMTP_USER && (process.env.SMTP_PASS || process.env.SMTP_PASSWORD)) {
+        try {
+            const nodemailer = require("nodemailer");
+            const transporter = nodemailer.createTransport({
+                host: process.env.SMTP_HOST || "smtp.gmail.com",
+                port: Number(process.env.SMTP_PORT) || (process.env.SMTP_SECURE === "true" ? 465 : 587),
+                secure: process.env.SMTP_SECURE === "true",
+                auth: {
+                    user: process.env.SMTP_USER,
+                    pass: process.env.SMTP_PASS || process.env.SMTP_PASSWORD
+                }
+            });
+
+            const info = await transporter.sendMail({
+                from: process.env.EMAIL_FROM || `"Convoi Petit Paradis" <${process.env.SMTP_USER}>`,
+                to: emailDest,
+                subject: sujet,
+                html: htmlContenu
+            });
+
+            console.log(`[EMAIL] Billet ${codeDossier} envoyé avec succès à ${emailDest} via SMTP (${info.messageId})`);
+            return { success: true, provider: "smtp", id: info.messageId };
+        } catch (smtpErr) {
+            console.error("[EMAIL] Erreur Nodemailer SMTP:", smtpErr);
+            return { success: false, message: smtpErr.message };
+        }
+    }
+
+    // 4. Si aucune clé e-mail configurée dans .env
+    console.log(`[EMAIL SIMULATION] Billet ${codeDossier} généré pour ${emailDest}. Lien du ticket : ${ticketUrl}`);
+    return {
+        success: false,
+        simulation: true,
+        message: "E-mail prêt, mais aucun compte d'envoi (.env) n'est configuré (RESEND_API_KEY ou SMTP)."
+    };
+}
+
+// Marquer une réservation comme PAYÉ (par l'administrateur / délégué - Idempotent + Envoi Email Automatique)
 app.put("/api/reservations/:id/payer", requireAdmin, async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -643,14 +851,86 @@ app.put("/api/reservations/:id/payer", requireAdmin, async (req, res) => {
             WHERE id = ? AND (statut != 'PAYÉ' OR statut IS NULL)
         `, [id]);
 
+        const updated = await getOne(`
+            SELECT * FROM reservations
+            WHERE id = ?
+        `, [id]);
+
+        // Envoi automatique du billet par e-mail (si un service d'envoi est configuré)
+        let emailRes = { success: false };
+        const hasEmailService = process.env.RESEND_API_KEY || process.env.BREVO_API_KEY || (process.env.SMTP_USER && (process.env.SMTP_PASS || process.env.SMTP_PASSWORD));
+        if (hasEmailService && updated && updated.email) {
+            try {
+                emailRes = await envoyerTicketEmail(updated);
+            } catch (mailErr) {
+                console.error("Erreur envoi email automatique:", mailErr);
+                emailRes = { success: false, message: mailErr.message };
+            }
+        }
+
         res.json({
             success: true,
-            message: "Paiement confirmé avec succès."
+            message: emailRes.success
+                ? `Paiement validé avec succès ! Billet envoyé par e-mail à ${updated.email}.`
+                : "Paiement validé avec succès !",
+            email_envoye: emailRes.success,
+            email_destinataire: updated ? updated.email : null
         });
     } catch (err) {
         res.status(500).json({
             success: false,
             message: "Erreur lors de la validation du paiement : " + err.message
+        });
+    }
+});
+
+// Renvoyer le billet par email à la demande de l'administrateur
+app.post("/api/reservations/:id/renvoyer-email", requireAdmin, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!id || isNaN(id) || id <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Identifiant de réservation invalide."
+            });
+        }
+
+        const reservation = await getOne(`
+            SELECT * FROM reservations
+            WHERE id = ?
+        `, [id]);
+
+        if (!reservation) {
+            return res.status(404).json({
+                success: false,
+                message: "Réservation introuvable."
+            });
+        }
+
+        if (!reservation.email) {
+            return res.status(400).json({
+                success: false,
+                message: "Cette réservation n'a aucune adresse e-mail enregistrée."
+            });
+        }
+
+        const emailRes = await envoyerTicketEmail(reservation);
+
+        if (emailRes.success) {
+            res.json({
+                success: true,
+                message: `Billet renvoyé avec succès par e-mail à ${reservation.email} !`
+            });
+        } else {
+            res.status(emailRes.simulation ? 200 : 500).json({
+                success: emailRes.simulation,
+                message: emailRes.message || "Impossible d'envoyer l'e-mail."
+            });
+        }
+    } catch (err) {
+        res.status(500).json({
+            success: false,
+            message: "Erreur lors de l'envoi de l'e-mail : " + err.message
         });
     }
 });

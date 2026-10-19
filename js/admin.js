@@ -384,7 +384,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                 <button type="button" class="btn-table-action btn-valider" onclick="validerPaiement(${r.id})">
                                     ✓ Valider
                                 </button>
-                            ` : ''}
+                            ` : `
+                                <button type="button" class="btn-table-action" style="background: rgba(37, 99, 235, 0.1); color: #2563EB; border: 1px solid #93C5FD;" onclick="renvoyerEmail(${r.id})" title="Renvoyer le billet par e-mail">
+                                    ✉️ Mail
+                                </button>
+                            `}
 
                             <a href="recu.html?id=${r.id}&admin=1" target="_blank" class="btn-table-action btn-recu" title="Voir le pass d'embarquement">
                                 🎫 Pass
@@ -457,6 +461,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // --- 8. ACTIONS DU DÉLÉGUÉ ---
     window.validerPaiement = async (id) => {
         try {
+            notifier(`Validation du billet #${id} en cours...`, "info");
             const res = await fetch(`/api/reservations/${id}/payer`, { method: "PUT" });
             const data = await res.json();
 
@@ -472,13 +477,33 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
                 } catch (e) {}
 
-                notifier(`C'est validé ! Réservation #${id} confirmée.`, "success");
+                const emailDetail = data.email_envoye
+                    ? ` ✉️ Billet envoyé par e-mail à ${data.email_destinataire} !`
+                    : '';
+
+                notifier(`C'est validé ! Réservation #${id} confirmée.${emailDetail}`, "success");
                 chargerReservations();
             } else {
                 notifier(data.message || "Impossible de valider.", "error");
             }
         } catch (err) {
             notifier("Erreur de connexion au serveur.", "error");
+        }
+    };
+
+    window.renvoyerEmail = async (id) => {
+        try {
+            notifier(`Envoi du billet #${id} par e-mail en cours...`, "info");
+            const res = await fetch(`/api/reservations/${id}/renvoyer-email`, { method: "POST" });
+            const data = await res.json();
+
+            if (data.success) {
+                notifier(data.message || `Billet #${id} envoyé par e-mail avec succès !`, "success");
+            } else {
+                notifier(data.message || "Impossible d'envoyer l'e-mail.", "error");
+            }
+        } catch (err) {
+            notifier("Erreur lors de l'envoi de l'e-mail.", "error");
         }
     };
 

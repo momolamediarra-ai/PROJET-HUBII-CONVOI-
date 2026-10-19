@@ -259,7 +259,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 `Règlement : Validé Wave (QR Code Certifié)\n` +
                 `Date de l'événement : Dimanche 13 Décembre 2026 à 08h30`
             );
-            btnShareWhatsApp.href = `https://wa.me/2250105245225?text=${msgWhatsApp}`;
+            btnShareWhatsApp.href = `https://wa.me/2250503526191?text=${msgWhatsApp}`;
         }
 
     } catch (error) {

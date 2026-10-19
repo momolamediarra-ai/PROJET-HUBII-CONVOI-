@@ -70,5 +70,5 @@ L'espace délégué permet aux organisateurs (le jour J à la Gendarmerie d'Abob
 
 * **Organisation :** CORA_EVENT
 * **Coordination :** Dao habiba
-* **Téléphone :** 05 03 52 61 91 / 01 05 24 52 25
-* **WhatsApp :** +225 01 05 24 52 25
+* **Téléphone :** 05 03 52 61 91
+* **WhatsApp :** +225 05 03 52 61 91
