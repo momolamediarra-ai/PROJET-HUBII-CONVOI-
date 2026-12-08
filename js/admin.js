@@ -372,7 +372,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     </td>
                     <td>
                         <span class="boarding-status-pill ${estPaye ? 'status-paid' : 'status-pending'}">
-                            ${estPaye ? '✓ Payé' : '⏳ En attente'}
+                            ${estPaye ? '✓ Validé' : '⏳ En attente'}
                         </span>
                     </td>
                     <td style="font-size: 12.5px; color: var(--texte-muet);">

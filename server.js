@@ -17,6 +17,97 @@ app.use(cors());
 // Permettre de recevoir du JSON
 app.use(express.json());
 
+// =============================================================================
+// BLOCAGE GLOBAL DU SITE (Clôturé depuis le 5 décembre 2026)
+// Définir SITE_ACTIF=true dans .env pour réactiver le site si nécessaire.
+// =============================================================================
+const SITE_BLOQUE = process.env.SITE_ACTIF !== "true";
+
+const HTML_SITE_BLOQUE = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site clôturé | Convoi Petit Paradis — CORA EVENTS</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #100E10;
+            color: #FBF8F3;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 24px;
+        }
+        .lock-card {
+            max-width: 520px;
+            width: 100%;
+            background: #181517;
+            border: 1.5px solid #C59A44;
+            border-radius: 18px;
+            padding: 40px 28px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        }
+        .lock-badge {
+            display: inline-block;
+            background: rgba(220, 38, 38, 0.16);
+            color: #FCA5A5;
+            border: 1px solid rgba(248, 113, 113, 0.45);
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            margin-bottom: 18px;
+        }
+        .lock-icon { font-size: 46px; margin-bottom: 14px; }
+        h1 { font-size: 24px; font-weight: 800; color: #FBF8F3; margin-bottom: 12px; }
+        p { font-size: 15px; line-height: 1.6; color: #D3CAD0; margin-bottom: 20px; }
+        .lock-meta {
+            background: rgba(197, 154, 68, 0.1);
+            border: 1px dashed rgba(197, 154, 68, 0.45);
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 13.5px;
+            color: #DFBA73;
+        }
+    </style>
+</head>
+<body>
+    <main class="lock-card">
+        <div class="lock-icon">🔒</div>
+        <span class="lock-badge">Site Désactivé</span>
+        <h1>Site clôturé depuis le 5 décembre 2026</h1>
+        <p>
+            Cette plateforme n'est plus active depuis le <strong>5 décembre 2026</strong>.
+            Les réservations et l'accès en ligne au Convoi Petit Paradis sont définitivement fermés.
+        </p>
+        <div class="lock-meta">
+            CORA EVENTS — Pour toute question, contactez nos délégués au <strong>05 03 52 61 91</strong>.
+        </div>
+    </main>
+</body>
+</html>`;
+
+app.use((req, res, next) => {
+    if (!SITE_BLOQUE) return next();
+
+    // Laisser passer uniquement les images/styles si déjà demandés, bloquer tout le reste
+    if (req.path.startsWith("/api/")) {
+        return res.status(503).json({
+            success: false,
+            blocked: true,
+            message: "Site bloqué : la plateforme n'est plus active depuis le 5 décembre 2026."
+        });
+    }
+
+    return res.status(503).type("html").send(HTML_SITE_BLOQUE);
+});
+
 // Afficher les fichiers du site
 app.use(express.static(__dirname));
 
@@ -528,92 +619,6 @@ app.get("/api/reservations/:id", async (req, res) => {
     }
 });
 
-// Marquer une réservation comme PAYÉ (Validation client après Wave - SEC-03 Idempotent & Atomique)
-app.post("/api/reservations/:id/confirmer-paiement", async (req, res) => {
-    try {
-        const id = Number(req.params.id);
-        if (!id || isNaN(id) || id <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Identifiant de réservation invalide."
-            });
-        }
-
-        const reservation = await getOne(`
-            SELECT * FROM reservations
-            WHERE id = ?
-        `, [id]);
-
-        if (!reservation) {
-            return res.status(404).json({
-                success: false,
-                message: "Réservation introuvable."
-            });
-        }
-
-        // Idempotence : si déjà payé, on renvoie un statut positif sans effet de bord doublon
-        if (reservation.statut === "PAYÉ") {
-            return res.json({
-                success: true,
-                message: "Paiement déjà validé et sécurisé.",
-                dejaPaye: true,
-                reservation: reservation
-            });
-        }
-
-        // Mise à jour atomique sécurisée contre les accès concurrents
-        await runQuery(`
-            UPDATE reservations
-            SET statut = 'PAYÉ'
-            WHERE id = ? AND (statut != 'PAYÉ' OR statut IS NULL)
-        `, [id]);
-
-        const updated = await getOne(`
-            SELECT * FROM reservations
-            WHERE id = ?
-        `, [id]);
-
-        res.json({
-            success: true,
-            message: "Paiement Wave validé avec succès !",
-            dejaPaye: false,
-            reservation: updated
-        });
-    } catch (err) {
-        console.error("Erreur confirmation paiement client :", err);
-        res.status(500).json({
-            success: false,
-            message: "Erreur lors de la confirmation du paiement : " + err.message
-        });
-    }
-});
-
-// Webhook / Callback Wave & Passerelles (Atomique)
-app.all(["/api/webhook/wave", "/api/wave/callback", "/api/webhook/saspay", "/api/saspay/callback"], async (req, res) => {
-    try {
-        const data = req.body || req.query || {};
-        console.log("Notification de paiement reçue :", data);
-
-        const reservationId = data.custom_data || data.reservation_id || data.reference || data.id;
-
-        if (reservationId) {
-            const cleanId = Number(String(reservationId).replace(/[^0-9]/g, ""));
-            if (cleanId) {
-                await runQuery(`
-                    UPDATE reservations
-                    SET statut = 'PAYÉ'
-                    WHERE id = ? AND (statut != 'PAYÉ' OR statut IS NULL)
-                `, [cleanId]);
-            }
-        }
-
-        res.json({ success: true, message: "Webhook de paiement traité avec succès" });
-    } catch (err) {
-        console.error("Erreur Webhook paiement :", err);
-        res.status(500).json({ success: false, message: err.message });
-    }
-});
-
 // --- SERVICE D'ENVOI D'EMAILS DE CONFIRMATION DE TICKET ---
 async function envoyerTicketEmail(reservation) {
     if (!reservation || !reservation.email) {
@@ -822,7 +827,7 @@ async function envoyerTicketEmail(reservation) {
     };
 }
 
-// Marquer une réservation comme PAYÉ (par l'administrateur / délégué - Idempotent + Envoi Email Automatique)
+// Marquer une réservation comme validée (par l'administrateur / délégué - Idempotent + Envoi Email Automatique)
 app.put("/api/reservations/:id/payer", requireAdmin, async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -845,11 +850,15 @@ app.put("/api/reservations/:id/payer", requireAdmin, async (req, res) => {
             });
         }
 
-        await runQuery(`
-            UPDATE reservations
-            SET statut = 'PAYÉ'
-            WHERE id = ? AND (statut != 'PAYÉ' OR statut IS NULL)
-        `, [id]);
+        const dejaValide = reservation.statut === "PAYÉ";
+
+        if (!dejaValide) {
+            await runQuery(`
+                UPDATE reservations
+                SET statut = 'PAYÉ'
+                WHERE id = ? AND (statut != 'PAYÉ' OR statut IS NULL)
+            `, [id]);
+        }
 
         const updated = await getOne(`
             SELECT * FROM reservations
@@ -859,7 +868,7 @@ app.put("/api/reservations/:id/payer", requireAdmin, async (req, res) => {
         // Envoi automatique du billet par e-mail (si un service d'envoi est configuré)
         let emailRes = { success: false };
         const hasEmailService = process.env.RESEND_API_KEY || process.env.BREVO_API_KEY || (process.env.SMTP_USER && (process.env.SMTP_PASS || process.env.SMTP_PASSWORD));
-        if (hasEmailService && updated && updated.email) {
+        if (!dejaValide && hasEmailService && updated && updated.email) {
             try {
                 emailRes = await envoyerTicketEmail(updated);
             } catch (mailErr) {
@@ -870,16 +879,17 @@ app.put("/api/reservations/:id/payer", requireAdmin, async (req, res) => {
 
         res.json({
             success: true,
+            dejaValide: dejaValide,
             message: emailRes.success
-                ? `Paiement validé avec succès ! Billet envoyé par e-mail à ${updated.email}.`
-                : "Paiement validé avec succès !",
+                ? `Réservation validée avec succès ! Billet envoyé par e-mail à ${updated.email}.`
+                : "Réservation validée avec succès !",
             email_envoye: emailRes.success,
             email_destinataire: updated ? updated.email : null
         });
     } catch (err) {
         res.status(500).json({
             success: false,
-            message: "Erreur lors de la validation du paiement : " + err.message
+            message: "Erreur lors de la validation : " + err.message
         });
     }
 });

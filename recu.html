@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pass d'Embarquement Officiel | Convoi Petit Paradis — CORA EVENTS</title>
+    <script src="js/site-block.js"></script>
     <link rel="stylesheet" href="css/style.css">
     <link rel="icon" type="image/jpeg" href="image/cora_event.png.jpeg">
     <style>
@@ -268,28 +269,28 @@
         <p style="font-size: 13.5px; color: var(--texte-muet);">On prépare votre pass officiel et son QR Code certifié.</p>
     </div>
 
-    <!-- 2. ÉTAT NON PAYÉ / VERROUILLÉ (Le billet est 100% masqué tant que non payé) -->
-    <div id="recuVerrouilleCard" style="display: none; max-width: 540px; margin: 40px auto; background: #FFFDF9; border: 2px solid #DC2626; border-radius: var(--radius-lg); padding: 36px 24px; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,0.1); position: relative; z-index: 10;">
-        <div class="lock-badge-icon">🔒</div>
-        <span class="section-pre-title" style="color: #DC2626;">Billet Verrouillé</span>
-        <h2 style="font-size: 22px; font-weight: 800; color: #991B1B; margin: 6px 0 10px;">
-            Paiement Requis pour Débloquer le Billet
+    <!-- 2. ÉTAT EN ATTENTE DE VALIDATION (Le billet est masqué tant que non validé par un délégué) -->
+    <div id="recuVerrouilleCard" style="display: none; max-width: 540px; margin: 40px auto; background: #FFFDF9; border: 2px solid var(--or); border-radius: var(--radius-lg); padding: 36px 24px; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,0.1); position: relative; z-index: 10;">
+        <div class="lock-badge-icon" style="background: rgba(197, 154, 68, 0.12); border-color: var(--or);">⏳</div>
+        <span class="section-pre-title" style="color: var(--or-fonce);">En attente de validation</span>
+        <h2 style="font-size: 22px; font-weight: 800; color: var(--texte-sombre); margin: 6px 0 10px;">
+            Réservation enregistrée avec succès
         </h2>
         <p style="color: var(--texte-muet); font-size: 14.5px; line-height: 1.5; max-width: 440px; margin: 0 auto 16px;">
-            Votre réservation <strong id="lockReservationId" style="color: var(--texte-sombre);">#PP-...</strong> pour <strong id="lockNomClient" style="color: var(--texte-sombre);">—</strong> est bien enregistrée, mais <u>le paiement Wave n'a pas encore été validé</u>.
+            Votre dossier <strong id="lockReservationId" style="color: var(--texte-sombre);">#PP-...</strong> pour <strong id="lockNomClient" style="color: var(--texte-sombre);">—</strong> (total : <strong id="lockMontant" style="color: var(--or-fonce);">3 030 FCFA</strong>) est bien enregistré. <u>Un délégué CORA EVENTS doit maintenant valider votre dossier</u>.
         </p>
 
-        <div style="background: rgba(220, 38, 38, 0.06); border: 1px dashed rgba(220, 38, 38, 0.4); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 13px; color: var(--texte-sombre); margin-bottom: 24px; text-align: left; line-height: 1.45;">
-            ⚠️ <strong>Contrôle d'accès :</strong> Tant que le règlement n'est pas effectué, le pass officiel d'embarquement et le QR Code de contrôle ne peuvent pas être délivrés.
+        <div style="background: rgba(197, 154, 68, 0.08); border: 1px dashed var(--or); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 13px; color: var(--texte-sombre); margin-bottom: 24px; text-align: left; line-height: 1.45;">
+            💡 <strong>Prochaine étape :</strong> Gardez cette page ouverte ou contactez nos délégués pour finaliser la validation. Votre pass officiel et son QR Code apparaîtront ici automatiquement dès confirmation.
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 12px; max-width: 380px; margin: 0 auto;">
-            <a id="btnLockPayerWave" href="paiement.html" class="btn-primary" style="justify-content: center; font-size: 15px; padding: 14px; background: linear-gradient(135deg, #1DC4FE 0%, #0284C7 100%); color: #FFF; font-weight: 800; box-shadow: 0 8px 20px rgba(29, 196, 254, 0.35);">
-                🌊 Payer maintenant sur Wave (<span id="lockMontant">3 030 FCFA</span>) →
+            <a href="https://wa.me/2250503526191" target="_blank" class="btn-primary" style="justify-content: center; font-size: 14.5px; padding: 14px; background: #25D366; color: #FFF; font-weight: 800;">
+                💬 Contacter les délégués sur WhatsApp
             </a>
-            <button type="button" id="btnLockDebloquer" class="btn-secondary" style="justify-content: center; border-color: #22C55E; color: #16A34A; font-weight: 700; padding: 12px;">
-                ✓ J'ai payé sur Wave → Débloquer mon pass
-            </button>
+            <a href="tel:0503526191" class="btn-secondary" style="justify-content: center; font-size: 13.5px; font-weight: 700;">
+                📞 Appeler le 05 03 52 61 91
+            </a>
             <a href="index.html" class="btn-secondary" style="justify-content: center; font-size: 13px; color: var(--texte-muet);">
                 ← Retourner à l'accueil
             </a>
@@ -326,7 +327,7 @@
                 </div>
                 <div>
                     <span id="recuStatut" class="boarding-status-pill status-paid" style="font-size: 13px; padding: 6px 14px;">
-                        ✓ Payé & Validé Wave
+                        ✓ Réservation Validée
                     </span>
                 </div>
             </div>
@@ -390,7 +391,7 @@
                     <strong id="recuQuantite">1 passager</strong>
                 </div>
                 <div class="boarding-info-block">
-                    <span>Montant Réglé</span>
+                    <span>Montant du Pass</span>
                     <strong id="recuTotal" style="font-size: 18px; color: var(--texte-sombre);">3 030 FCFA</strong>
                 </div>
             </div>
@@ -405,9 +406,9 @@
                     <strong style="color: #16A34A; font-size: 14px;">Certifié Conforme</strong>
                 </div>
                 <div class="boarding-info-block" style="text-align: right;">
-                    <span>Mode de Règlement</span>
-                    <strong style="font-size: 13.5px; color: #0284C7; display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end;">
-                        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1DC4FE;"></span> Wave Mobile Money
+                    <span>Validation</span>
+                    <strong style="font-size: 13.5px; color: #16A34A; display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end;">
+                        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #16A34A;"></span> Validé par CORA EVENTS
                     </strong>
                 </div>
             </div>

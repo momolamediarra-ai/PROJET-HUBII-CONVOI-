@@ -3,6 +3,12 @@
  * Teste la robustesse des endpoints sans impacter la base de production.
  */
 
+try {
+    require("dotenv").config();
+} catch (_) {
+    // dotenv optionnel si non installé
+}
+
 const BASE_URL = "http://localhost:3000";
 
 async function runTests() {
@@ -71,32 +77,57 @@ async function runTests() {
         assert(false, `Erreur test réservation : ${e.message}`);
     }
 
-    // --- TEST 3 : Protection contre double paiement (SEC-03 - Concurrence & Idempotence) ---
-    console.log("\n3️⃣ Test SEC-03 : Protection contre double paiement & Accès concurrents :");
+    // --- TEST 3 : Suppression du moyen de paiement & Validation admin atomique (SEC-03) ---
+    console.log("\n3️⃣ Test SEC-03 : Suppression des routes de paiement & Validation admin idempotente :");
     if (testReservationId) {
         try {
-            // Lancer 5 confirmations en parallèle simultané
-            console.log("   🚀 Envoi de 5 requêtes de confirmation simultanées pour tester les conditions de course...");
-            const concurrentCalls = [1, 2, 3, 4, 5].map(() => 
-                fetch(`${BASE_URL}/api/reservations/${testReservationId}/confirmer-paiement`, { method: "POST" })
-                    .then(r => r.json())
+            // Vérifier que les anciens endpoints de paiement en ligne sont bien supprimés
+            const removedConfirm = await fetch(`${BASE_URL}/api/reservations/${testReservationId}/confirmer-paiement`, { method: "POST" });
+            const removedWebhook = await fetch(`${BASE_URL}/api/webhook/wave`, { method: "POST" });
+            assert(removedConfirm.status === 404 && removedWebhook.status === 404,
+                "Anciennes routes de paiement (/confirmer-paiement, /api/webhook/wave) bien supprimées (HTTP 404)");
+
+            // Vérifier que la validation sans session admin est refusée
+            const unauthValidate = await fetch(`${BASE_URL}/api/reservations/${testReservationId}/payer`, { method: "PUT" });
+            assert(unauthValidate.status === 401, "Validation sans authentification admin refusée (HTTP 401)");
+
+            // Connexion admin pour tester la validation concurrente & idempotente
+            const loginRes = await fetch(`${BASE_URL}/api/admin/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: process.env.ADMIN_EMAIL || "admin@coraevents.ci",
+                    password: process.env.ADMIN_PASSWORD || "CoraEvents2026"
+                })
+            });
+            const setCookie = loginRes.headers.get("set-cookie") || "";
+            const adminCookie = setCookie.split(";")[0];
+            assert(loginRes.ok && adminCookie.includes("cora_admin_token="), "Authentification admin réussie pour le test de validation");
+
+            // Lancer 5 validations admin en parallèle simultané
+            console.log("   🚀 Envoi de 5 requêtes de validation simultanées pour tester les conditions de course...");
+            const concurrentCalls = [1, 2, 3, 4, 5].map(() =>
+                fetch(`${BASE_URL}/api/reservations/${testReservationId}/payer`, {
+                    method: "PUT",
+                    headers: { Cookie: adminCookie }
+                }).then(r => r.json())
             );
 
             const results = await Promise.all(concurrentCalls);
             const allSuccessful = results.every(r => r.success === true);
-            const exactlyOnePrimaryConfirmation = results.filter(r => r.dejaPaye === false).length === 1;
-            const idempotentConfirmations = results.filter(r => r.dejaPaye === true).length === 4;
+            const exactlyOnePrimaryValidation = results.filter(r => r.dejaValide === false).length === 1;
+            const idempotentValidations = results.filter(r => r.dejaValide === true).length === 4;
 
-            assert(allSuccessful, "Toutes les requêtes de confirmation ont été traitées proprement sans crash");
-            assert(exactlyOnePrimaryConfirmation, "Exactement UNE seule mise à jour initiale a été effectuée (atomicité)");
-            assert(idempotentConfirmations, "Les 4 autres requêtes concurrentes ont été gérées de manière idempotente (dejaPaye=true)");
+            assert(allSuccessful, "Toutes les requêtes de validation ont été traitées proprement sans crash");
+            assert(exactlyOnePrimaryValidation, "Exactement UNE seule validation initiale a été effectuée (atomicité)");
+            assert(idempotentValidations, "Les 4 autres requêtes concurrentes ont été gérées de manière idempotente (dejaValide=true)");
 
             // Vérifier l'état final de la réservation
             const checkRes = await fetch(`${BASE_URL}/api/reservations/${testReservationId}`);
             const checkData = await checkRes.json();
-            assert(checkData.reservation && checkData.reservation.statut === "PAYÉ", "Statut final en base vérifié : PAYÉ");
+            assert(checkData.reservation && checkData.reservation.statut === "PAYÉ", "Statut final en base vérifié : PAYÉ (Validé)");
         } catch (e) {
-            assert(false, `Erreur test double paiement : ${e.message}`);
+            assert(false, `Erreur test validation admin : ${e.message}`);
         }
     }
 

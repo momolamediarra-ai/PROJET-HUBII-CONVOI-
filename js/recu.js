@@ -11,7 +11,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {}
 
     const id = params.get("id") || (parsedLocal && parsedLocal.id) || localStorage.getItem("reservation_id");
-    const isPaidParam = params.get("paid") === "1" || params.get("status") === "success";
     const isAdminParam = params.get("admin") === "1";
     const autoPrintParam = params.get("print") === "1";
 
@@ -35,12 +34,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const elQRCode = document.getElementById("recuQRCode");
     const btnShareWhatsApp = document.getElementById("btnShareWhatsApp");
 
-    // Éléments de l'écran verrouillé
+    // Éléments de l'écran en attente de validation
     const lockReservationId = document.getElementById("lockReservationId");
     const lockNomClient = document.getElementById("lockNomClient");
     const lockMontant = document.getElementById("lockMontant");
-    const btnLockPayerWave = document.getElementById("btnLockPayerWave");
-    const btnLockDebloquer = document.getElementById("btnLockDebloquer");
 
     const POINTS_RASSEMBLEMENT_MAP = {
         "Anyama": "Gare d'Anyama",
@@ -73,23 +70,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
         let res = null;
 
-        // 1. Si retour avec paid=1, on confirme automatiquement côté serveur
-        if (isPaidParam && id) {
-            try {
-                const confRes = await fetch(`/api/reservations/${id}/confirmer-paiement`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" }
-                });
-                const confData = await confRes.json();
-                if (confRes.ok && confData.success && confData.reservation) {
-                    res = confData.reservation;
-                }
-            } catch (err) {
-                console.warn("Confirmation réseau auto :", err);
-            }
-        }
-
-        // 2. Recherche sur l'API serveur
+        // 1. Recherche sur l'API serveur
         if (!res && id) {
             try {
                 const response = await fetch(`/api/reservations/${id}`);
@@ -126,9 +107,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const totalFormate = `${Number(res.total || 3030).toLocaleString("fr-FR")} FCFA`;
 
         // =====================================================================
-        // CONTRÔLE D'ACCÈS : VISIBLE SI PAYÉ OU SI CONSULTÉ PAR L'ADMINISTRATEUR
+        // CONTRÔLE D'ACCÈS : VISIBLE SI VALIDÉ OU SI CONSULTÉ PAR L'ADMINISTRATEUR
         // =====================================================================
-        const estPaye = res.statut === "PAYÉ" || isPaidParam || isAdminParam;
+        const estPaye = res.statut === "PAYÉ" || isAdminParam;
 
         if (!estPaye) {
             if (loadingEl) loadingEl.style.display = "none";
@@ -139,12 +120,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (lockReservationId) lockReservationId.textContent = codeDossier;
                 if (lockNomClient) lockNomClient.textContent = res.nom || "Passager";
                 if (lockMontant) lockMontant.textContent = totalFormate;
-                if (btnLockPayerWave) btnLockPayerWave.href = `paiement.html?id=${res.id || id}`;
-
-                // Masquer le bouton de déblocage manuel — seul l'admin peut valider
-                if (btnLockDebloquer) {
-                    btnLockDebloquer.style.display = "none";
-                }
             }
 
             // POLLING : vérifier si l'admin a validé le paiement
@@ -196,8 +171,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (elStatut) {
-            if (res.statut === "PAYÉ" || isPaidParam) {
-                elStatut.textContent = "✓ Payé & Validé Wave";
+            if (res.statut === "PAYÉ") {
+                elStatut.textContent = "✓ Réservation Validée";
                 elStatut.className = "boarding-status-pill status-paid";
             } else {
                 elStatut.textContent = "✓ Pass Délégué Officiel";
@@ -255,8 +230,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 `Commune : ${res.commune || 'Abidjan'}\n` +
                 `Point d'embarquement : ${pointLieu}\n` +
                 `Nombre de places : ${res.quantite}\n` +
-                `Montant réglé : ${totalFormate}\n` +
-                `Règlement : Validé Wave (QR Code Certifié)\n` +
+                `Montant du pass : ${totalFormate}\n` +
+                `Statut : Réservation Validée (QR Code Certifié)\n` +
                 `Date de l'événement : Dimanche 13 Décembre 2026 à 08h30`
             );
             btnShareWhatsApp.href = `https://wa.me/2250503526191?text=${msgWhatsApp}`;

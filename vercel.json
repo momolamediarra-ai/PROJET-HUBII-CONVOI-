@@ -49,28 +49,12 @@
       "dest": "/admin/$1"
     },
     {
-      "src": "/paiement.html",
-      "dest": "/paiement.html"
-    },
-    {
-      "src": "/recu.html",
-      "dest": "/recu.html"
-    },
-    {
-      "src": "/admin.html",
-      "dest": "/admin.html"
-    },
-    {
-      "src": "/confidentialite.html",
-      "dest": "/confidentialite.html"
-    },
-    {
-      "src": "/conditions.html",
-      "dest": "/conditions.html"
+      "src": "/(.*\\.html)",
+      "dest": "/server.js"
     },
     {
       "src": "/",
-      "dest": "/index.html"
+      "dest": "/server.js"
     }
   ]
 }

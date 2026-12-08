@@ -52,7 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
             resumeDetail.textContent = `${quantite} ${passagerLabel} × ${PRIX_UNITAIRE.toLocaleString("fr-FR")} FCFA`;
         }
         if (btnSubmit && !btnSubmit.disabled) {
-            btnSubmit.textContent = `Valider et payer ${totalFormate} →`;
+            btnSubmit.textContent = `Confirmer ma réservation (${totalFormate}) →`;
         }
     }
 
@@ -366,10 +366,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 localStorage.setItem("reservation_id", resId);
                 localStorage.setItem("reservation_data", JSON.stringify(reservationObj));
 
-                afficherToast("C'est bon, réservation enregistrée ! On passe au paiement...", "success");
+                afficherToast("C'est bon, réservation enregistrée !", "success");
 
                 setTimeout(() => {
-                    window.location.href = `paiement.html?id=${resId}`;
+                    window.location.href = `recu.html?id=${resId}`;
                 }, 500);
                 return;
             } catch (erreur) {
@@ -396,10 +396,10 @@ document.addEventListener("DOMContentLoaded", () => {
             localStorage.setItem("reservation_id", localId);
             localStorage.setItem("reservation_data", JSON.stringify(localObj));
 
-            afficherToast("Réservation validée ! On file vers le paiement...", "success");
+            afficherToast("Réservation enregistrée !", "success");
 
             setTimeout(() => {
-                window.location.href = `paiement.html?id=${localId}`;
+                window.location.href = `recu.html?id=${localId}`;
             }, 500);
         });
     }
