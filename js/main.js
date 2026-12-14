@@ -51,8 +51,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const passagerLabel = quantite > 1 ? "passagers" : "passager";
             resumeDetail.textContent = `${quantite} ${passagerLabel} × ${PRIX_UNITAIRE.toLocaleString("fr-FR")} FCFA`;
         }
-        if (btnSubmit && !btnSubmit.disabled) {
-            btnSubmit.textContent = `Confirmer ma réservation (${totalFormate}) →`;
+        if (btnSubmit) {
+            btnSubmit.disabled = true;
+            btnSubmit.textContent = "🔒 Paiements & réservations désactivés";
         }
     }
 
@@ -241,11 +242,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const info = POINTS_RASSEMBLEMENT[commune];
             const nomPoint = info ? info.lieu : commune;
-            afficherToast(`C'est noté : départ depuis ${commune} ➔ ${nomPoint}`, "info");
-
-            if (champNom) {
-                setTimeout(() => champNom.focus(), 600);
-            }
+            afficherToast(`Point de départ pour ${commune} : ${nomPoint} (inscriptions et paiements clôturés)`, "info");
         }
     };
 
@@ -274,133 +271,11 @@ document.addEventListener("DOMContentLoaded", () => {
         lienPartageWhatsApp.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(messagePartage)}`;
     }
 
-    // --- 7. SOUMISSION DU FORMULAIRE ---
+    // --- 7. SOUMISSION DU FORMULAIRE (DÉSACTIVÉE — CONSULTATION UNIQUEMENT) ---
     if (formulaire) {
-        formulaire.addEventListener("submit", async (e) => {
+        formulaire.addEventListener("submit", (e) => {
             e.preventDefault();
-
-            const nom = champNom.value.trim();
-            const email = champEmail ? champEmail.value.trim() : "";
-            const telephone = champTelephone.value.trim();
-            const commune = champCommune.value;
-
-            if (!nom) {
-                afficherToast("Dites-nous votre nom et vos prénoms, s'il vous plaît.", "error");
-                champNom.focus();
-                return;
-            }
-
-            if (!email || !email.includes("@")) {
-                afficherToast("Votre adresse email ne semble pas bonne — il nous la faut pour votre pass.", "error");
-                if (champEmail) champEmail.focus();
-                return;
-            }
-
-            if (!telephone) {
-                afficherToast("Il nous faut votre numéro de téléphone pour vous joindre.", "error");
-                champTelephone.focus();
-                return;
-            }
-
-            if (!commune) {
-                afficherToast("Choisissez votre commune de départ, c'est elle qui définit votre car.", "error");
-                champCommune.focus();
-                return;
-            }
-
-            const configPoint = POINTS_RASSEMBLEMENT[commune];
-            const pointRassemblement = configPoint ? configPoint.lieu : "Point de votre commune";
-
-            const total = quantite * PRIX_UNITAIRE;
-
-            // Désactiver le bouton pendant le chargement
-            btnSubmit.disabled = true;
-            btnSubmit.textContent = "On prépare votre réservation, une petite seconde...";
-
-            try {
-                const reponse = await fetch("/api/reservations", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        nom: nom,
-                        email: email,
-                        telephone: telephone,
-                        commune: commune,
-                        point_rassemblement: pointRassemblement,
-                        ticket: "Pass Convoi Petit Paradis",
-                        quantite: quantite
-                    })
-                });
-
-                const resultat = await reponse.json();
-
-                // SEC-04 / SEC-05 : le serveur refuse les montants invalides ou un convoi complet
-                if (!reponse.ok || !resultat.success) {
-                    afficherToast(resultat.message || "On n'a pas pu enregistrer votre réservation. Réessayez dans un instant.", "error");
-                    btnSubmit.disabled = false;
-                    recalculerPrix();
-                    return;
-                }
-
-                const resId = resultat.reservation_id;
-                // Le montant affiché et mis en cache provient du calcul officiel du serveur
-                const montantServeur = Number(resultat.total) || total;
-                const prixServeur = Number(resultat.prix_unitaire) || PRIX_UNITAIRE;
-                const reservationObj = {
-                    id: resId,
-                    nom: nom,
-                    email: email,
-                    telephone: telephone,
-                    commune: commune,
-                    point_rassemblement: pointRassemblement,
-                    ticket: "Pass Convoi Petit Paradis",
-                    quantite: quantite,
-                    prix_unitaire: prixServeur,
-                    total: montantServeur,
-                    statut: "EN_ATTENTE",
-                    date_creation: new Date().toISOString()
-                };
-
-                localStorage.setItem("reservation_id", resId);
-                localStorage.setItem("reservation_data", JSON.stringify(reservationObj));
-
-                afficherToast("C'est bon, réservation enregistrée !", "success");
-
-                setTimeout(() => {
-                    window.location.href = `recu.html?id=${resId}`;
-                }, 500);
-                return;
-            } catch (erreur) {
-                console.warn("Serveur Node.js non détecté, utilisation du mode direct :", erreur);
-            }
-
-            // Mode direct / Hors ligne (ex: ouverture directe des fichiers HTML)
-            const localId = Math.floor(1000 + Math.random() * 9000);
-            const localObj = {
-                id: localId,
-                nom: nom,
-                email: email,
-                telephone: telephone,
-                commune: commune,
-                point_rassemblement: pointRassemblement,
-                ticket: "Pass Convoi Petit Paradis",
-                quantite: quantite,
-                prix_unitaire: PRIX_UNITAIRE,
-                total: total,
-                statut: "EN_ATTENTE",
-                date_creation: new Date().toISOString()
-            };
-
-            localStorage.setItem("reservation_id", localId);
-            localStorage.setItem("reservation_data", JSON.stringify(localObj));
-
-            afficherToast("Réservation enregistrée !", "success");
-
-            setTimeout(() => {
-                window.location.href = `recu.html?id=${localId}`;
-            }, 500);
+            afficherToast("Les paiements et réservations sont désactivés. Le site est en consultation uniquement.", "error");
         });
     }
 

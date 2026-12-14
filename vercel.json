@@ -49,12 +49,28 @@
       "dest": "/admin/$1"
     },
     {
-      "src": "/(.*\\.html)",
-      "dest": "/server.js"
+      "src": "/recu.html",
+      "dest": "/recu.html"
+    },
+    {
+      "src": "/admin.html",
+      "dest": "/admin.html"
+    },
+    {
+      "src": "/qrcode.html",
+      "dest": "/qrcode.html"
+    },
+    {
+      "src": "/confidentialite.html",
+      "dest": "/confidentialite.html"
+    },
+    {
+      "src": "/conditions.html",
+      "dest": "/conditions.html"
     },
     {
       "src": "/",
-      "dest": "/server.js"
+      "dest": "/index.html"
     }
   ]
 }
